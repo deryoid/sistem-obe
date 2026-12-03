@@ -1,1 +1,9 @@
+pub mod assessments;
+pub mod auth;
+pub mod curriculum;
+pub mod dashboard;
+pub mod materials;
+pub mod rps;
+pub mod settings;
+pub mod templates;
 pub mod welcome;
