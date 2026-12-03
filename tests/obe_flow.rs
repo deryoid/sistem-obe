@@ -702,6 +702,47 @@ async fn user_profile_edit_ttd_upload_and_docx_embedding_work(app: Application) 
         .expect("read doc xml");
     assert!(doc_xml.contains("Dosen TTD Uji, S.Kom., M.Cs."));
 
+    // Uji 2 dosen pengampu sekaligus dengan 2 gambar TTD berbeda.
+    let mut rps_two = rps.clone();
+    rps_two.dosen_pengampu = Some("Dosen TTD Uji, S.Kom., M.Cs.; Budi Styawan, M.Kom".to_string());
+    let two_bytes = docx_exporter::export_rps_docx(&docx_exporter::RpsExportData {
+        prodi: &prodi,
+        mk: &mm_mk,
+        template: &template,
+        rps: &rps_two,
+        cpls: &cpls,
+        cpmks: &cpmks,
+        sub_cpmks: &sub_cpmks,
+        minggus: &minggus,
+        penilaians: &penilaians,
+        rubriks: &rubriks,
+        signatures: docx_exporter::RpsSignatures {
+            dosen_pengampu: Some(docx_exporter::SignatureAsset {
+                ext: "png".to_string(),
+                bytes: vec![1, 2, 3, 4],
+            }),
+            dosen_pengampu_2: Some(docx_exporter::SignatureAsset {
+                ext: "png".to_string(),
+                bytes: vec![5, 6, 7, 8],
+            }),
+            ..Default::default()
+        },
+    })
+    .expect("export docx with 2 dosen TTD");
+    let mut two_archive = ZipArchive::new(Cursor::new(&two_bytes)).expect("valid 2 dosen docx");
+    assert!(two_archive.by_name("word/media/ttd_dosen.png").is_ok());
+    assert!(two_archive.by_name("word/media/ttd_dosen_2.png").is_ok());
+    let mut two_xml = String::new();
+    two_archive
+        .by_name("word/document.xml")
+        .expect("2 dosen document.xml")
+        .read_to_string(&mut two_xml)
+        .expect("read 2 dosen xml");
+    assert!(two_xml.contains("Dosen TTD Uji, S.Kom., M.Cs."));
+    assert!(two_xml.contains("Budi Styawan, M.Kom"));
+    assert!(two_xml.contains("rIdTtdDosen"));
+    assert!(two_xml.contains("rIdTtdDosen2"));
+
     // Bersihkan file TTD uji dari storage lokal.
     for candidate in [
         std::path::Path::new(&ttd_rel).to_path_buf(),

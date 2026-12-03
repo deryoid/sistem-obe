@@ -140,6 +140,8 @@ pub async fn index(_user: Authenticated<User>) -> laravel::Result<Page> {
         })
         .collect();
 
+    let users = User::query().order_by(User::name.asc()).get().await?;
+
     Ok(inertia::render(
         "rps/Index",
         props! {
@@ -147,6 +149,7 @@ pub async fn index(_user: Authenticated<User>) -> laravel::Result<Page> {
             mks,
             templates,
             mk_contexts,
+            users,
         },
     ))
 }
@@ -182,6 +185,8 @@ pub struct CreateRpsInput {
     pub auto_generate: bool,
     #[serde(default)]
     pub use_old_rps_bk: bool,
+    pub dosen_pengampu: Option<String>,
+    pub dosen_pengampu_2: Option<String>,
     pub penguatan_catatan: Option<String>,
     #[validate(extensions("docx"), max_kilobytes(15360))]
     pub old_rps_file: Option<UploadedFile>,
@@ -241,6 +246,23 @@ pub async fn store(user: Authenticated<User>, Valid(form): Valid<CreateRpsInput>
         .unwrap_or("2026")
         .to_string();
 
+    let dosen_1 = form
+        .dosen_pengampu
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(user.name.as_str())
+        .to_string();
+    let dosen_2 = form
+        .dosen_pengampu_2
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case(&dosen_1));
+    let combined_dosen = match dosen_2 {
+        Some(d2) => format!("{dosen_1}; {d2}"),
+        None => dosen_1.clone(),
+    };
+
     let rps = create!(RpsDocument {
         mata_kuliah_id: mk.id,
         rps_template_id: template.id,
@@ -249,10 +271,10 @@ pub async fn store(user: Authenticated<User>, Valid(form): Valid<CreateRpsInput>
         semester_label: form.semester_label.trim(),
         revisi_ke: "00",
         tanggal_pengesahan: Some(tahun_cover.clone()),
-        penyusun_rps: Some(user.name.clone()),
+        penyusun_rps: Some(combined_dosen.clone()),
         tahun_cover: Some(tahun_cover),
-        koordinator_mk: Some(user.name.clone()),
-        dosen_pengampu: Some(user.name.clone()),
+        koordinator_mk: Some(dosen_1.clone()),
+        dosen_pengampu: Some(combined_dosen.clone()),
         koordinator_prodi: prodi
             .as_ref()
             .map(|_| "Ahmad Rusadi Arrahimi, S.Kom., M.Kom.".to_string()),
@@ -275,7 +297,7 @@ pub async fn store(user: Authenticated<User>, Valid(form): Valid<CreateRpsInput>
             .map(|d| d.pustaka_pendukung.clone())
             .or_else(|| old_rps.as_ref().and_then(|o| o.pustaka_pendukung.clone())),
         media_pembelajaran: draft.as_ref().map(|d| d.media_pembelajaran.clone()),
-        team_teaching: Some(user.name.clone()),
+        team_teaching: Some(combined_dosen),
         status: "draft",
         extra_json: serde_json::json!({
             "evaluation_mode": evaluation_mode,
@@ -831,10 +853,20 @@ pub async fn export_docx(_user: Authenticated<User>, rps: RpsDocument) -> larave
 }
 
 fn resolve_rps_signatures(users: &[User], rps: &RpsDocument) -> docx_exporter::RpsSignatures {
+    let dosen_parts: Vec<&str> = rps
+        .dosen_pengampu
+        .as_deref()
+        .unwrap_or("")
+        .split([';', '\n'])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+
     docx_exporter::RpsSignatures {
         penyusun_rps: find_user_signature(users, rps.penyusun_rps.as_deref()),
         koordinator_mk: find_user_signature(users, rps.koordinator_mk.as_deref()),
-        dosen_pengampu: find_user_signature(users, rps.dosen_pengampu.as_deref()),
+        dosen_pengampu: find_user_signature(users, dosen_parts.first().copied()),
+        dosen_pengampu_2: find_user_signature(users, dosen_parts.get(1).copied()),
         koordinator_prodi: find_user_signature(users, rps.koordinator_prodi.as_deref()),
     }
 }

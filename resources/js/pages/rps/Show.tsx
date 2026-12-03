@@ -592,46 +592,112 @@ export default function RpsShow({
                                 />
                             </div>
                             <div>
-                                <div className="mb-1 flex items-center justify-between gap-2">
-                                    <label className="text-xs font-medium text-slate-600">Dosen Pengampu</label>
-                                    <div className="flex items-center gap-1">
-                                        {splitSignerNames(metaForm.data.dosen_pengampu).length > 0 && (
-                                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                                                {splitSignerNames(metaForm.data.dosen_pengampu).length === 1
-                                                    ? '1 Dosen (1 TTD)'
-                                                    : `Tim (${splitSignerNames(metaForm.data.dosen_pengampu).length} Dosen)`}
-                                            </span>
-                                        )}
-                                        {findUserByName(metaForm.data.dosen_pengampu)?.ttd_path && (
-                                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                                                TTD siap
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                                {users.length > 0 && (
-                                    <select
-                                        value=""
-                                        onChange={(e) => {
-                                            if (e.target.value) metaForm.setData('dosen_pengampu', e.target.value);
-                                        }}
-                                        className="mb-1.5 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700"
-                                    >
-                                        <option value="">— Pilih pengguna —</option>
-                                        {users.map((u) => (
-                                            <option key={u.id} value={u.name}>
-                                                {u.name}
-                                                {u.ttd_path ? ' (TTD ✓)' : ''}
-                                            </option>
-                                        ))}
-                                    </select>
-                                )}
-                                <input
-                                    placeholder="Dosen Pengampu"
-                                    value={metaForm.data.dosen_pengampu}
-                                    onChange={(e) => metaForm.setData('dosen_pengampu', e.target.value)}
-                                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-                                />
+                                {(() => {
+                                    const dosenList = splitSignerNames(metaForm.data.dosen_pengampu);
+                                    const dosen1 = dosenList[0] ?? '';
+                                    const dosen2 = dosenList[1] ?? '';
+                                    const setDosenSlots = (d1: string, d2: string) => {
+                                        const combined = [d1.trim(), d2.trim()].filter(Boolean).join('; ');
+                                        metaForm.setData('dosen_pengampu', combined);
+                                    };
+                                    return (
+                                        <div className="space-y-2">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <label className="text-xs font-medium text-slate-600">
+                                                    Dosen Pengampu (Maks. 2 Dosen)
+                                                </label>
+                                                {dosenList.length > 0 && (
+                                                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                                        {dosenList.length === 1
+                                                            ? '1 Dosen (1 TTD)'
+                                                            : `${dosenList.length} Dosen (${dosenList.length} TTD)`}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50/60 p-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[11px] font-medium text-slate-600">
+                                                        Dosen Pengampu 1
+                                                    </span>
+                                                    {findUserByName(dosen1)?.ttd_path && (
+                                                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                                            TTD siap
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {users.length > 0 && (
+                                                    <select
+                                                        value=""
+                                                        onChange={(e) => {
+                                                            if (e.target.value) setDosenSlots(e.target.value, dosen2);
+                                                        }}
+                                                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                                                    >
+                                                        <option value="">— Pilih Dosen 1 —</option>
+                                                        {users.map((u) => (
+                                                            <option key={u.id} value={u.name}>
+                                                                {u.name}
+                                                                {u.ttd_path ? ' (TTD ✓)' : ''}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                )}
+                                                <input
+                                                    placeholder="Nama Dosen Pengampu 1"
+                                                    value={dosen1}
+                                                    onChange={(e) => setDosenSlots(e.target.value, dosen2)}
+                                                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                />
+                                            </div>
+
+                                            <div className="space-y-1 rounded-lg border border-slate-200 bg-slate-50/60 p-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[11px] font-medium text-slate-600">
+                                                        Dosen Pengampu 2 (Opsional)
+                                                    </span>
+                                                    {findUserByName(dosen2)?.ttd_path && (
+                                                        <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                                            TTD siap
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {users.length > 0 && (
+                                                    <select
+                                                        value=""
+                                                        onChange={(e) => {
+                                                            if (e.target.value === '__CLEAR__') {
+                                                                setDosenSlots(dosen1, '');
+                                                            } else if (e.target.value) {
+                                                                setDosenSlots(dosen1, e.target.value);
+                                                            }
+                                                        }}
+                                                        className="w-full rounded border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                                                    >
+                                                        <option value="">— Pilih Dosen 2 (Opsional) —</option>
+                                                        {dosen2 && (
+                                                            <option value="__CLEAR__">
+                                                                ✕ Hapus Dosen 2 (hanya 1 dosen)
+                                                            </option>
+                                                        )}
+                                                        {users.map((u) => (
+                                                            <option key={u.id} value={u.name}>
+                                                                {u.name}
+                                                                {u.ttd_path ? ' (TTD ✓)' : ''}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                )}
+                                                <input
+                                                    placeholder="Kosongkan jika hanya 1 dosen"
+                                                    value={dosen2}
+                                                    onChange={(e) => setDosenSlots(dosen1, e.target.value)}
+                                                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
                             </div>
                             <div>
                                 <div className="mb-1 flex items-center justify-between gap-2">

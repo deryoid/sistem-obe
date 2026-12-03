@@ -24,6 +24,7 @@ pub struct RpsSignatures {
     pub penyusun_rps: Option<SignatureAsset>,
     pub koordinator_mk: Option<SignatureAsset>,
     pub dosen_pengampu: Option<SignatureAsset>,
+    pub dosen_pengampu_2: Option<SignatureAsset>,
     pub koordinator_prodi: Option<SignatureAsset>,
 }
 
@@ -103,6 +104,7 @@ fn collect_signature_entries(sigs: &RpsSignatures) -> Vec<(&'static str, String,
         ("rIdTtdPenyusun", "ttd_penyusun", sigs.penyusun_rps.as_ref()),
         ("rIdTtdKoorMk", "ttd_koor_mk", sigs.koordinator_mk.as_ref()),
         ("rIdTtdDosen", "ttd_dosen", sigs.dosen_pengampu.as_ref()),
+        ("rIdTtdDosen2", "ttd_dosen_2", sigs.dosen_pengampu_2.as_ref()),
         ("rIdTtdKaprodi", "ttd_kaprodi", sigs.koordinator_prodi.as_ref()),
     ] {
         if let Some(asset) = asset_opt {
@@ -719,25 +721,28 @@ fn patch_identity_table(prefix: &str, rows: &[String], suffix: &str, data: &RpsE
                         1 => replace_signature_cell(
                             cell,
                             &penyusun,
-                            data.signatures.penyusun_rps.as_ref().map(|_| "rIdTtdPenyusun"),
+                            &[data.signatures.penyusun_rps.as_ref().map(|_| "rIdTtdPenyusun")],
                             false,
                         ),
                         2 => replace_signature_cell(
                             cell,
                             &koor_mk,
-                            data.signatures.koordinator_mk.as_ref().map(|_| "rIdTtdKoorMk"),
+                            &[data.signatures.koordinator_mk.as_ref().map(|_| "rIdTtdKoorMk")],
                             true,
                         ),
                         3 => replace_signature_cell(
                             cell,
                             &dosen,
-                            data.signatures.dosen_pengampu.as_ref().map(|_| "rIdTtdDosen"),
+                            &[
+                                data.signatures.dosen_pengampu.as_ref().map(|_| "rIdTtdDosen"),
+                                data.signatures.dosen_pengampu_2.as_ref().map(|_| "rIdTtdDosen2"),
+                            ],
                             true,
                         ),
                         4 => replace_signature_cell(
                             cell,
                             &kaprodi,
-                            data.signatures.koordinator_prodi.as_ref().map(|_| "rIdTtdKaprodi"),
+                            &[data.signatures.koordinator_prodi.as_ref().map(|_| "rIdTtdKaprodi")],
                             true,
                         ),
                         _ => cell.clone(),
@@ -1516,7 +1521,12 @@ fn rebuild_row_with_cells(tr: &str, new_cells: &[String]) -> String {
     out
 }
 
-fn replace_signature_cell(tc: &str, signer_name: &str, custom_rid: Option<&str>, allow_template_ttd: bool) -> String {
+fn replace_signature_cell(
+    tc: &str,
+    signer_name: &str,
+    custom_rids: &[Option<&str>],
+    allow_template_ttd: bool,
+) -> String {
     let open_end = match tc.find('>') {
         Some(i) => i + 1,
         None => return tc.to_string(),
@@ -1557,16 +1567,55 @@ fn replace_signature_cell(tc: &str, signer_name: &str, custom_rid: Option<&str>,
     let matches_template_signer =
         allow_template_ttd && (signer_lower.contains("eka wahyu") || signer_lower.contains("budi styawan"));
 
-    let total_drawings = orig_paras
+    let drawing_paras: Vec<&str> = orig_paras
         .iter()
+        .copied()
         .filter(|p| p.contains("<w:drawing") || p.contains("<w:pict"))
-        .count();
-    let mut seen_drawing_idx = 0usize;
-    let mut has_drawing_para = false;
-    let mut used_custom_drawing = false;
+        .collect();
+    let total_drawings = drawing_paras.len();
     let last_text_idx = orig_paras
         .iter()
         .rposition(|p| !p.contains("<w:drawing") && !p.contains("<w:pict") && !extract_all_text(p).trim().is_empty());
+
+    let has_any_custom = custom_rids.iter().any(|r| r.is_some());
+    if signer_lines.len() >= 2 && has_any_custom {
+        let mut paired = String::new();
+        let text_tpl = last_text_idx.and_then(|idx| orig_paras.get(idx).copied());
+        for (i, line) in signer_lines.iter().enumerate() {
+            if let Some(Some(rid)) = custom_rids.get(i) {
+                if let Some(d_tpl) = drawing_paras.get(i).or_else(|| drawing_paras.first()).copied() {
+                    paired.push_str(&rewrite_drawing_embed_id(d_tpl, rid));
+                } else {
+                    paired.push_str(&inline_ttd_paragraph(rid));
+                }
+            } else if allow_template_ttd {
+                let l_low = line.to_lowercase();
+                if l_low.contains("eka wahyu")
+                    && let Some(d_eka) = drawing_paras.first().copied()
+                {
+                    paired.push_str(d_eka);
+                } else if l_low.contains("budi styawan")
+                    && let Some(d_budi) = drawing_paras
+                        .iter()
+                        .copied()
+                        .find(|p| p.contains("rId17"))
+                        .or_else(|| drawing_paras.get(1).copied())
+                {
+                    paired.push_str(d_budi);
+                }
+            }
+            match text_tpl {
+                Some(tp) => paired.push_str(&replace_paragraph_text(tp, line)),
+                None => paired.push_str(&para_center(line, 18)),
+            }
+        }
+        return format!("{}{tc_pr}{paired}</w:tc>", &tc[..open_end]);
+    }
+
+    let custom_rid = custom_rids.first().copied().flatten();
+    let mut seen_drawing_idx = 0usize;
+    let mut has_drawing_para = false;
+    let mut used_custom_drawing = false;
 
     let mut rebuilt_paras = String::new();
     for (idx, p) in orig_paras.iter().enumerate() {

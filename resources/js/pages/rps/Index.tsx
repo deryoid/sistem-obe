@@ -2,7 +2,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
 import AppLayout from '../../layouts/AppLayout';
-import { getXsrfToken } from '../../lib/csrf';
+import { type AuthUser, getXsrfToken } from '../../lib/csrf';
 
 interface RpsItem {
     id: number;
@@ -68,11 +68,13 @@ export default function RpsIndex({
     mks,
     templates,
     mk_contexts = {},
+    users = [],
 }: {
     rps_list: RpsItem[];
     mks: MataKuliah[];
     templates: RpsTemplate[];
     mk_contexts?: Record<string, MkContext>;
+    users?: AuthUser[];
 }) {
     const [semFilter, setSemFilter] = useState<'all' | 'Ganjil' | 'Genap'>('all');
     const [oldPreview, setOldPreview] = useState<OldRpsPreview | null>(null);
@@ -97,6 +99,8 @@ export default function RpsIndex({
         semester_label: 'Ganjil' | 'Genap';
         auto_generate: boolean;
         use_old_rps_bk: boolean;
+        dosen_pengampu: string;
+        dosen_pengampu_2: string;
         penguatan_catatan: string;
         old_rps_file: File | null;
     }>({
@@ -106,6 +110,8 @@ export default function RpsIndex({
         semester_label: initialSem,
         auto_generate: true,
         use_old_rps_bk: true,
+        dosen_pengampu: '',
+        dosen_pengampu_2: '',
         penguatan_catatan: '',
         old_rps_file: null,
     });
@@ -262,6 +268,47 @@ export default function RpsIndex({
                                 Ganjil: RPS OBE Sistem Operasi Jaringan.docx · Genap: RPS_Multimedia_Revisi.docx
                             </p>
                         </div>
+
+                        {users.length > 0 && (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Dosen Pengampu 1
+                                    </label>
+                                    <select
+                                        value={form.data.dosen_pengampu}
+                                        onChange={(e) => form.setData('dosen_pengampu', e.target.value)}
+                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                                    >
+                                        <option value="">— Akun yang sedang login —</option>
+                                        {users.map((u) => (
+                                            <option key={u.id} value={u.name}>
+                                                {u.name}
+                                                {u.ttd_path ? ' (TTD ✓)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="mb-1 block text-xs font-medium text-slate-600">
+                                        Dosen Pengampu 2 (Opsional)
+                                    </label>
+                                    <select
+                                        value={form.data.dosen_pengampu_2}
+                                        onChange={(e) => form.setData('dosen_pengampu_2', e.target.value)}
+                                        className="w-full rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
+                                    >
+                                        <option value="">— Hanya 1 Dosen Pengampu —</option>
+                                        {users.map((u) => (
+                                            <option key={u.id} value={u.name}>
+                                                {u.name}
+                                                {u.ttd_path ? ' (TTD ✓)' : ''}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-1">
