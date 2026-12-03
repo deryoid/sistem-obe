@@ -1,0 +1,9 @@
+[build]
+incremental = true
+
+[alias]
+b = "build"
+c = "check"
+t = "test"
+lint = "clippy --workspace --all-targets -- -D warnings"
+fmt-check = "fmt --all -- --check"
