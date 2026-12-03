@@ -1,0 +1,11 @@
+include = [{ path = "config.local.toml", optional = true }]
+
+[build]
+build-dir = "{cargo-cache-home}/build/laravel-rust"
+
+[alias]
+b = "build"
+c = "check"
+t = "test"
+lint = "clippy --all-targets -- -D warnings"
+fmt-check = "fmt --all -- --check"
